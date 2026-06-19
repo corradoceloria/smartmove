@@ -1484,6 +1484,57 @@
 
       container.innerHTML = '';
 
+      // Helper function to check if a box matches the filters and search criteria
+      function isBoxVisible(box) {
+        if (filterRoom && box.room !== filterRoom) return false;
+        if (filterType && filterType !== 'box') return false;
+
+        if (searchVal) {
+          const matchCode = box.code.includes(searchVal);
+          const matchContents = box.contents && box.contents.toLowerCase().includes(searchVal);
+          const matchNotes = box.notes && box.notes.toLowerCase().includes(searchVal);
+          const matchRoom = box.room && box.room.toLowerCase().includes(searchVal);
+
+          let matchParent = false;
+          if (box.parentCode) {
+            const parent = db.items.find(p => p.code === box.parentCode && p.type === 'furniture');
+            if (parent) {
+              const matchParentName = parent.name && parent.name.toLowerCase().includes(searchVal);
+              const matchParentCode = parent.code.includes(searchVal);
+              if (matchParentName || matchParentCode) {
+                matchParent = true;
+              }
+            }
+          }
+
+          return matchCode || matchContents || matchNotes || matchRoom || matchParent;
+        }
+
+        return true;
+      }
+
+      // Helper function to check if a furniture matches the filters and search criteria
+      function isFurnitureVisible(f) {
+        // A furniture item is visible if it has at least one child box that is visible
+        const hasVisibleChildBox = db.items.some(box => box.type === 'box' && box.parentCode === f.code && isBoxVisible(box));
+        if (hasVisibleChildBox) return true;
+
+        // Otherwise, check if the furniture itself matches
+        if (filterRoom && f.room !== filterRoom) return false;
+        if (filterType && filterType !== 'furniture') return false;
+
+        if (searchVal) {
+          const matchCode = f.code.includes(searchVal);
+          const matchName = f.name && f.name.toLowerCase().includes(searchVal);
+          const matchNotes = f.notes && f.notes.toLowerCase().includes(searchVal);
+          const matchRoom = f.room && f.room.toLowerCase().includes(searchVal);
+
+          return matchCode || matchName || matchNotes || matchRoom;
+        }
+
+        return true;
+      }
+
       // Group items by room
       const grouped = {};
       db.rooms.forEach(r => {
@@ -1495,40 +1546,32 @@
 
       // Populate grouped
       db.items.forEach(item => {
-        // Apply Filters
-        if (filterRoom && item.room !== filterRoom) return;
-        if (filterType && item.type !== filterType) return;
-        
-        if (searchVal) {
-          const matchCode = item.code.includes(searchVal);
-          const matchName = item.name && item.name.toLowerCase().includes(searchVal);
-          const matchContents = item.contents && item.contents.toLowerCase().includes(searchVal);
-          const matchNotes = item.notes && item.notes.toLowerCase().includes(searchVal);
-
-          if (!matchCode && !matchName && !matchContents && !matchNotes) {
-            return;
-          }
-        }
-
-        // Add to group
-        const targetRoom = item.room || 'Altro';
-        if (!grouped[targetRoom]) {
-          grouped[targetRoom] = { furniture: [], orphanedBoxes: [] };
-        }
-
         if (item.type === 'furniture') {
-          grouped[targetRoom].furniture.push(item);
+          if (isFurnitureVisible(item)) {
+            const targetRoom = item.room || 'Altro';
+            if (!grouped[targetRoom]) {
+              grouped[targetRoom] = { furniture: [], orphanedBoxes: [] };
+            }
+            grouped[targetRoom].furniture.push(item);
+          }
         } else if (item.type === 'box') {
-          if (item.parentCode) {
-            // Find parent to make sure it's in the same room
-            const parent = db.items.find(p => p.code === item.parentCode);
-            if (parent) {
-              // Handled within furniture rendering
+          if (isBoxVisible(item)) {
+            const targetRoom = item.room || 'Altro';
+            if (!grouped[targetRoom]) {
+              grouped[targetRoom] = { furniture: [], orphanedBoxes: [] };
+            }
+
+            if (item.parentCode) {
+              const parent = db.items.find(p => p.code === item.parentCode && p.type === 'furniture');
+              if (parent) {
+                // Handled within furniture rendering, which will be visible because
+                // isFurnitureVisible(parent) will be true since it contains this visible box.
+              } else {
+                grouped[targetRoom].orphanedBoxes.push(item);
+              }
             } else {
               grouped[targetRoom].orphanedBoxes.push(item);
             }
-          } else {
-            grouped[targetRoom].orphanedBoxes.push(item);
           }
         }
       });
@@ -1539,9 +1582,9 @@
       Object.keys(grouped).forEach(roomName => {
         const roomData = grouped[roomName];
         
-        // Find boxes associated with furniture inside this room
+        // Find boxes associated with furniture inside this room that are visible
         const roomFurnitureCodes = roomData.furniture.map(f => f.code);
-        const childrenBoxes = db.items.filter(i => i.type === 'box' && roomFurnitureCodes.includes(i.parentCode));
+        const childrenBoxes = db.items.filter(i => i.type === 'box' && roomFurnitureCodes.includes(i.parentCode) && isBoxVisible(i));
 
         // Skip rendering this room if empty under current filters
         if (roomData.furniture.length === 0 && roomData.orphanedBoxes.length === 0 && childrenBoxes.length === 0) {
@@ -1566,7 +1609,7 @@
 
         // Render Furniture
         roomData.furniture.forEach(f => {
-          const boxesOfFurniture = db.items.filter(i => i.type === 'box' && i.parentCode === f.code);
+          const boxesOfFurniture = db.items.filter(i => i.type === 'box' && i.parentCode === f.code && isBoxVisible(i));
           
           headerHtml += `
             <div class="bg-slate-950/60 rounded-xl p-3 border border-indigo-900/10">
