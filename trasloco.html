@@ -1,0 +1,2036 @@
+<!DOCTYPE html>
+<html lang="it" class="h-full bg-slate-900 text-slate-100 selection:bg-indigo-500 selection:text-white">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>SmartMove - Gestione Trasloco</title>
+  
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Outfit', 'Inter', 'system-ui', 'sans-serif'],
+          },
+          colors: {
+            brand: {
+              50: '#f5f5ff',
+              100: '#ebedff',
+              200: '#d5daff',
+              300: '#b0b8ff',
+              400: '#838eff',
+              500: '#535eff',
+              600: '#3c41f5',
+              700: '#2e30df',
+              800: '#2627b4',
+              900: '#232590',
+            }
+          }
+        }
+      }
+    }
+  </script>
+  
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+
+  <!-- Libraries -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrious/4.0.2/qrious.min.js"></script>
+  <script src="https://unpkg.com/html5-qrcode"></script>
+
+  <style>
+    body {
+      font-family: 'Outfit', 'Inter', sans-serif;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .custom-scrollbar::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    .custom-scrollbar::-webkit-scrollbar-track {
+      background: rgba(30, 41, 59, 0.5);
+    }
+    .custom-scrollbar::-webkit-scrollbar-thumb {
+      background: rgba(99, 102, 241, 0.3);
+      border-radius: 9999px;
+    }
+    .custom-scrollbar::-webkit-scrollbar-thumb:hover {
+      background: rgba(99, 102, 241, 0.5);
+    }
+    /* Safe Area padding for iOS bottom bar */
+    .pb-safe {
+      padding-bottom: calc(4.5rem + env(safe-area-inset-bottom, 0px));
+    }
+  </style>
+</head>
+<body class="h-full flex flex-col justify-between overflow-hidden">
+
+  <!-- Welcome / Role Selection Overlay (shown when mode is null) -->
+  <div id="welcome-overlay" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/90 backdrop-blur-md transition-opacity duration-300 hidden">
+    <div class="max-w-md w-full mx-4 bg-slate-900 border border-slate-800 rounded-3xl p-8 shadow-2xl text-center">
+      <div class="w-16 h-16 bg-brand-500/10 text-brand-400 rounded-2xl flex items-center justify-center mx-auto mb-6">
+        <svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7a4 4 0 118 0a4 4 0 01-8 0zM2 17a10 10 0 0120 0H2z" />
+        </svg>
+      </div>
+      <h1 class="text-3xl font-extrabold tracking-tight text-white mb-2">SmartMove</h1>
+      <p class="text-slate-400 text-sm mb-8">Benvenuto! Seleziona la modalità d'uso per configurare il dispositivo. Potrai cambiarla in seguito nelle impostazioni.</p>
+      
+      <div class="space-y-4">
+        <button onclick="setAppMode('master')" class="w-full flex items-center justify-between p-5 bg-slate-800/50 hover:bg-slate-800 border border-slate-700/60 hover:border-brand-500 rounded-2xl transition-all group text-left">
+          <div>
+            <div class="font-semibold text-white group-hover:text-brand-400 transition-colors">Mac master Corrado</div>
+            <div class="text-xs text-slate-400 mt-1">Genera etichette QR, unisce dati dagli iPhone, gestisce il database master.</div>
+          </div>
+          <svg class="w-5 h-5 text-slate-500 group-hover:text-brand-400 transition-colors" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7" />
+          </svg>
+        </button>
+
+        <button onclick="setAppMode('family')" class="w-full flex items-center justify-between p-5 bg-slate-800/50 hover:bg-slate-800 border border-slate-700/60 hover:border-brand-500 rounded-2xl transition-all group text-left">
+          <div>
+            <div class="font-semibold text-white group-hover:text-brand-400 transition-colors">iPhone lavoro famiglia</div>
+            <div class="text-xs text-slate-400 mt-1">Scansiona codici QR, associa mobili e scatoloni sul campo, esporta il lavoro.</div>
+          </div>
+          <svg class="w-5 h-5 text-slate-500 group-hover:text-brand-400 transition-colors" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7" />
+          </svg>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Main App Container -->
+  <div class="flex-1 flex flex-col h-full overflow-hidden">
+    
+    <!-- Top Header -->
+    <header class="bg-slate-900 border-b border-slate-800 px-6 py-4 flex items-center justify-between shrink-0">
+      <div class="flex items-center space-x-3">
+        <div class="w-9 h-9 bg-brand-600 rounded-xl flex items-center justify-center shadow-lg shadow-brand-500/20">
+          <span class="font-black text-white text-lg tracking-tighter">SM</span>
+        </div>
+        <div>
+          <h1 class="text-lg font-bold leading-none text-white">SmartMove</h1>
+          <span id="header-mode-badge" class="text-[10px] font-medium tracking-wide uppercase px-2 py-0.5 rounded-full bg-slate-800 text-slate-400 mt-1 inline-block">Caricamento...</span>
+        </div>
+      </div>
+      
+      <!-- Quick Status -->
+      <div class="text-right text-xs">
+        <span class="text-slate-400">Codici registrati:</span>
+        <span id="header-stats-count" class="font-bold text-brand-400 ml-1">0</span>
+      </div>
+    </header>
+
+    <!-- App Views Content Area -->
+    <main class="flex-1 overflow-y-auto custom-scrollbar bg-slate-950 pb-safe">
+      
+      <!-- Section: Labels -->
+      <section id="view-labels" class="p-6 max-w-xl mx-auto space-y-6 hidden">
+        <div class="space-y-2">
+          <h2 class="text-2xl font-extrabold tracking-tight text-white">Generazione Etichette QR</h2>
+          <p class="text-slate-400 text-sm">Crea e stampa un foglio di etichette QR in formato A4. Ciascun foglio contiene 4 etichette A6 (2 codici univoci, ognuno ripetuto due volte).</p>
+        </div>
+
+        <div class="bg-slate-900 border border-slate-800 rounded-3xl p-6 space-y-6 shadow-xl">
+          <div class="flex items-center justify-between border-b border-slate-800 pb-4">
+            <div>
+              <div class="text-xs text-slate-400 uppercase tracking-wider font-semibold">Prossimo Codice da Generare</div>
+              <div id="labels-next-code" class="text-3xl font-black text-brand-400 mt-1">0001</div>
+            </div>
+            <div class="text-right">
+              <div class="text-xs text-slate-400 uppercase tracking-wider font-semibold">Ultimo Stampato</div>
+              <div id="labels-last-printed" class="text-xl font-bold text-slate-300 mt-1">Nessuno</div>
+            </div>
+          </div>
+
+          <div class="space-y-4">
+            <div>
+              <label for="labels-sheets-count" class="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-2">Numero di Fogli da Stampare</label>
+              <div class="flex items-center space-x-3">
+                <input type="number" id="labels-sheets-count" min="1" max="50" value="5" class="flex-1 bg-slate-950 border border-slate-800 focus:border-brand-500 focus:ring-1 focus:ring-brand-500 rounded-2xl px-4 py-3 text-white font-semibold outline-none transition-all">
+                <span class="text-xs text-slate-400 w-24 text-right" id="labels-preview-total-codes">(= 10 codici univoci)</span>
+              </div>
+            </div>
+
+            <button onclick="generateLabelsPDF()" class="w-full bg-brand-600 hover:bg-brand-500 text-white font-bold py-4 px-6 rounded-2xl shadow-lg shadow-brand-600/25 transition-all flex items-center justify-center space-x-2">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z" />
+              </svg>
+              <span>Genera e Scarica PDF</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="bg-indigo-950/20 border border-indigo-900/40 rounded-2xl p-4 flex items-start space-x-3">
+          <svg class="w-5 h-5 text-indigo-400 shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+          </svg>
+          <div class="text-xs text-indigo-200 leading-relaxed">
+            <strong class="font-semibold block text-indigo-300 mb-1">Nota di Stampa:</strong>
+            Imposta la stampa del PDF su "Dimensioni Reali" o "Scala 100%" per garantire che le etichette mantengano la proporzione esatta A6 per foglio A4.
+          </div>
+        </div>
+      </section>
+
+      <!-- Section: Scan / Associate -->
+      <section id="view-scan" class="p-6 max-w-xl mx-auto space-y-6 hidden">
+        <div class="space-y-2">
+          <h2 class="text-2xl font-extrabold tracking-tight text-white">Scansiona o Associa</h2>
+          <p class="text-slate-400 text-sm">Usa la fotocamera per scansionare un codice QR o digitalo manualmente per registrarlo o visualizzarlo.</p>
+        </div>
+
+        <!-- Scanner Container -->
+        <div class="bg-slate-900 border border-slate-800 rounded-3xl overflow-hidden shadow-xl">
+          <div id="qr-reader-container" class="relative bg-slate-950 aspect-video flex flex-col items-center justify-center p-4">
+            <div id="qr-reader" class="w-full h-full max-h-64 rounded-xl overflow-hidden"></div>
+            
+            <div id="qr-placeholder" class="absolute inset-0 flex flex-col items-center justify-center p-6 text-center space-y-4">
+              <div class="w-12 h-12 bg-slate-800 rounded-full flex items-center justify-center text-slate-400">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v1m6 11h2m-6 0h-2v4m0-11v3m0 0h.01M12 12h4.01M16 20h4M4 12h4m12 0h.01M5 8h2a1 1 0 001-1V5a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1zm12 0h2a1 1 0 001-1V5a1 1 0 00-1-1h-2a1 1 0 00-1 1v2a1 1 0 001 1zM5 20h2a1 1 0 001-1v-2a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1z" />
+                </svg>
+              </div>
+              <div>
+                <p class="text-white font-semibold">Fotocamera non attiva</p>
+                <p class="text-slate-500 text-xs mt-1">Avvia la fotocamera per scansionare un'etichetta QR.</p>
+              </div>
+              <button onclick="startQRScanner()" class="bg-brand-600 hover:bg-brand-500 text-white text-xs font-bold py-2.5 px-5 rounded-full transition-all">
+                Avvia Fotocamera
+              </button>
+            </div>
+            
+            <button id="btn-stop-scanner" onclick="stopQRScanner()" class="absolute bottom-4 right-4 bg-red-600 hover:bg-red-500 text-white text-xs font-bold py-2 px-4 rounded-full transition-all hidden">
+              Ferma
+            </button>
+          </div>
+
+          <div class="p-6 bg-slate-900 border-t border-slate-800 space-y-4">
+            <div class="relative flex items-center">
+              <div class="absolute inset-0 flex items-center" aria-hidden="true">
+                <div class="w-full border-t border-slate-800"></div>
+              </div>
+              <div class="relative flex justify-center w-full text-xs uppercase">
+                <span class="bg-slate-900 px-3 text-slate-500 font-bold">Oppure inserimento manuale</span>
+              </div>
+            </div>
+
+            <div class="flex space-x-3">
+              <div class="relative flex-1">
+                <input type="text" id="manual-code-input" placeholder="Es. 0001" maxlength="4" class="w-full bg-slate-950 border border-slate-800 focus:border-brand-500 focus:ring-1 focus:ring-brand-500 rounded-2xl px-4 py-3.5 text-white font-mono font-semibold outline-none transition-all placeholder:text-slate-600">
+              </div>
+              <button onclick="handleManualCodeSubmit()" class="bg-slate-800 hover:bg-slate-700 text-white font-bold px-6 rounded-2xl transition-all border border-slate-700">
+                Invia
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Association Flow Container (Dynamic content injected here) -->
+        <div id="association-flow-container" class="hidden"></div>
+      </section>
+
+      <!-- Section: Inventory -->
+      <section id="view-inventory" class="p-6 max-w-xl mx-auto space-y-6 hidden">
+        <div class="space-y-2">
+          <h2 class="text-2xl font-extrabold tracking-tight text-white">Inventario Digitale</h2>
+          <p class="text-slate-400 text-sm">Consulta e gestisci gli oggetti associati. I traslocatori useranno le scritte a pennarello, tu usa i QR.</p>
+        </div>
+
+        <!-- Filters & Search -->
+        <div class="bg-slate-900 border border-slate-800 rounded-3xl p-5 space-y-4 shadow-xl">
+          <div class="relative">
+            <span class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-500">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+              </svg>
+            </span>
+            <input type="text" id="inventory-search" placeholder="Cerca codice o contenuto..." oninput="renderInventory()" class="w-full bg-slate-950 border border-slate-800 focus:border-brand-500 focus:ring-1 focus:ring-brand-500 rounded-2xl pl-11 pr-4 py-3 text-sm text-slate-100 placeholder:text-slate-600 outline-none transition-all">
+          </div>
+
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label for="inventory-filter-room" class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1.5 ml-1">Filtra Stanza</label>
+              <select id="inventory-filter-room" onchange="renderInventory()" class="w-full bg-slate-950 border border-slate-800 focus:border-brand-500 rounded-xl px-3 py-2 text-xs text-white outline-none">
+                <option value="">Tutte le stanze</option>
+              </select>
+            </div>
+            <div>
+              <label for="inventory-filter-type" class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1.5 ml-1">Tipo Oggetto</label>
+              <select id="inventory-filter-type" onchange="renderInventory()" class="w-full bg-slate-950 border border-slate-800 focus:border-brand-500 rounded-xl px-3 py-2 text-xs text-white outline-none">
+                <option value="">Tutti</option>
+                <option value="furniture">Mobili / Contenitori</option>
+                <option value="box">Scatoloni</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <!-- Inventory List (Tree view) -->
+        <div id="inventory-tree-container" class="space-y-4"></div>
+      </section>
+
+      <!-- Section: Import / Export -->
+      <section id="view-exchange" class="p-6 max-w-xl mx-auto space-y-6 hidden">
+        <div class="space-y-2">
+          <h2 class="text-2xl font-extrabold tracking-tight text-white">Importa / Esporta Dati</h2>
+          <p class="text-slate-400 text-sm">Sincronizza il lavoro tra i dispositivi della famiglia e il Mac di Corrado.</p>
+        </div>
+
+        <!-- General Actions -->
+        <div class="bg-slate-900 border border-slate-800 rounded-3xl p-6 space-y-6 shadow-xl">
+          <div class="space-y-4">
+            <h3 class="text-sm font-bold text-slate-300 uppercase tracking-wider">Esportazione</h3>
+            
+            <button onclick="exportFamilyData()" class="w-full bg-slate-800 hover:bg-slate-700 border border-slate-700/80 hover:border-brand-500 text-white font-bold py-3.5 px-5 rounded-2xl transition-all flex items-center justify-between text-left group">
+              <div>
+                <span class="block text-sm">Esporta il mio lavoro</span>
+                <span class="block text-xs text-slate-400 font-normal mt-0.5">Scarica i dati registrati su questo dispositivo.</span>
+              </div>
+              <svg class="w-5 h-5 text-slate-400 group-hover:text-brand-400 transition-all" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+              </svg>
+            </button>
+          </div>
+
+          <div class="border-t border-slate-800 pt-6 space-y-4">
+            <h3 class="text-sm font-bold text-slate-300 uppercase tracking-wider">Importazione</h3>
+
+            <!-- Mac Master Import (Unione) -->
+            <div id="exchange-master-only-import" class="space-y-3">
+              <div class="bg-indigo-950/20 border border-indigo-900/30 rounded-2xl p-4 mb-2">
+                <span class="inline-block text-[10px] font-bold tracking-wide uppercase px-2 py-0.5 rounded-full bg-indigo-500/10 text-indigo-400 mb-1">Solo Mac Master Corrado</span>
+                <p class="text-xs text-indigo-200 leading-relaxed">Importa e unisci i file degli iPhone familiari gestendo eventuali codici duplicati senza sovrascrivere.</p>
+              </div>
+
+              <input type="file" id="file-import-merge" accept=".json" class="hidden" onchange="handleMergeImportFile(event)">
+              <button onclick="document.getElementById('file-import-merge').click()" class="w-full bg-brand-600 hover:bg-brand-500 text-white font-bold py-3.5 px-5 rounded-2xl transition-all flex items-center justify-center space-x-2 shadow-lg shadow-brand-600/15">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 4H6a2 2 0 00-2 2v12a2 2 0 002 2h12a2 2 0 002-2V6a2 2 0 00-2-2h-2m-4-1v8m0 0l3-3m-3 3L9 8m-5 5h2.586a1 1 0 01.707.293l2.414 2.414a1 1 0 00.707.293h3.172a1 1 0 00.707-.293l2.414-2.414a1 1 0 01.707-.293H20" />
+                </svg>
+                <span>Importa e unisci nel master</span>
+              </button>
+            </div>
+
+            <!-- Family Import (Sostituzione Completa) -->
+            <div class="space-y-3">
+              <div class="bg-slate-950/40 rounded-2xl p-4">
+                <span class="inline-block text-[10px] font-bold tracking-wide uppercase px-2 py-0.5 rounded-full bg-slate-800 text-slate-400 mb-1">Tutti i dispositivi</span>
+                <p class="text-xs text-slate-400 leading-relaxed">Sostituisce l'intero database locale con il database master distribuito da Corrado. Verrà eseguito un backup automatico prima di procedere.</p>
+              </div>
+
+              <input type="file" id="file-import-full" accept=".json" class="hidden" onchange="handleFullImportFile(event)">
+              <button onclick="document.getElementById('file-import-full').click()" class="w-full bg-slate-800 hover:bg-slate-700 border border-slate-700 hover:border-slate-500 text-white font-bold py-3.5 px-5 rounded-2xl transition-all flex items-center justify-center space-x-2">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M9 19l3 3m0 0l3-3m-3 3V10" />
+                </svg>
+                <span>Importa database completo</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="border-t border-slate-800 pt-6 space-y-3">
+            <h3 class="text-sm font-bold text-slate-300 uppercase tracking-wider">Backup e Ripristino</h3>
+            <button onclick="downloadBackup()" class="w-full bg-slate-950 hover:bg-slate-900 border border-slate-800/80 text-slate-300 font-medium py-3 px-4 rounded-xl text-xs transition-all flex items-center justify-center space-x-2">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+              </svg>
+              <span>Salva backup manuale</span>
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Section: Settings -->
+      <section id="view-settings" class="p-6 max-w-xl mx-auto space-y-6 hidden">
+        <div class="space-y-2">
+          <h2 class="text-2xl font-extrabold tracking-tight text-white">Impostazioni</h2>
+          <p class="text-slate-400 text-sm">Gestisci il comportamento dell'applicazione e i dati di base.</p>
+        </div>
+
+        <!-- Role Switching -->
+        <div class="bg-slate-900 border border-slate-800 rounded-3xl p-6 space-y-4 shadow-xl">
+          <h3 class="text-sm font-bold text-slate-300 uppercase tracking-wider">Modalità Dispositivo</h3>
+          
+          <div class="grid grid-cols-2 gap-3">
+            <button id="btn-setting-mode-master" onclick="changeAppMode('master')" class="flex flex-col items-center justify-center p-4 rounded-2xl border transition-all text-center">
+              <div class="w-10 h-10 bg-indigo-500/10 text-indigo-400 rounded-xl flex items-center justify-center mb-2">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
+                </svg>
+              </div>
+              <span class="text-xs font-bold text-white">Mac Master</span>
+              <span class="text-[9px] text-slate-400 mt-1">Corrado</span>
+            </button>
+
+            <button id="btn-setting-mode-family" onclick="changeAppMode('family')" class="flex flex-col items-center justify-center p-4 rounded-2xl border transition-all text-center">
+              <div class="w-10 h-10 bg-teal-500/10 text-teal-400 rounded-xl flex items-center justify-center mb-2">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 18h.01M8 21h8a2 2 0 002-2V5a2 2 0 00-2-2H8a2 2 0 00-2 2v14a2 2 0 002 2z" />
+                </svg>
+              </div>
+              <span class="text-xs font-bold text-white">iPhone Famiglia</span>
+              <span class="text-[9px] text-slate-400 mt-1">Lavoro sul campo</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Room Management -->
+        <div class="bg-slate-900 border border-slate-800 rounded-3xl p-6 space-y-4 shadow-xl">
+          <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+            <h3 class="text-sm font-bold text-slate-300 uppercase tracking-wider">Gestione Stanze</h3>
+            <span id="settings-room-count" class="text-xs font-semibold text-brand-400">0 stanze</span>
+          </div>
+
+          <div class="flex space-x-2">
+            <input type="text" id="settings-new-room-input" placeholder="Es. Studio" class="flex-1 bg-slate-950 border border-slate-800 focus:border-brand-500 rounded-xl px-3 py-2 text-sm text-white outline-none">
+            <button onclick="addRoomFromSettings()" class="bg-brand-600 hover:bg-brand-500 text-white font-semibold px-4 rounded-xl text-xs transition-all">Aggiungi</button>
+          </div>
+
+          <div id="settings-rooms-list" class="max-h-48 overflow-y-auto custom-scrollbar space-y-1.5 pr-1">
+            <!-- Rooms listed dynamically -->
+          </div>
+        </div>
+
+        <!-- Database Maintenance -->
+        <div class="bg-slate-900 border border-slate-800 rounded-3xl p-6 space-y-4 shadow-xl">
+          <h3 class="text-sm font-bold text-red-400 uppercase tracking-wider">Zona di Pericolo</h3>
+          <p class="text-xs text-slate-400 leading-relaxed">Il ripristino eliminerà tutti i dati e le impostazioni salvate su questo browser. Esegui prima un backup di sicurezza.</p>
+          <button onclick="triggerResetDatabase()" class="w-full bg-red-950/40 hover:bg-red-900/30 border border-red-900 text-red-400 font-semibold py-3 px-4 rounded-2xl text-xs transition-all">
+            Inizializza e Cancella Database
+          </button>
+        </div>
+      </section>
+
+    </main>
+
+    <!-- Bottom Navigation Bar (Mobile-first) -->
+    <nav class="bg-slate-900 border-t border-slate-800 px-2 py-2 flex items-center justify-around shrink-0 fixed bottom-0 left-0 right-0 z-40 pb-[env(safe-area-inset-bottom,0px)]">
+      <!-- Nav Button: Labels -->
+      <button id="nav-btn-labels" onclick="navigateTo('labels')" class="flex flex-col items-center justify-center w-16 py-1 rounded-xl transition-all text-slate-400 hover:text-slate-100 group">
+        <svg class="w-6 h-6 group-hover:scale-105 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z" />
+        </svg>
+        <span class="text-[9px] font-semibold mt-1">Etichette</span>
+      </button>
+
+      <!-- Nav Button: Scan -->
+      <button id="nav-btn-scan" onclick="navigateTo('scan')" class="flex flex-col items-center justify-center w-16 py-1 rounded-xl transition-all text-slate-400 hover:text-slate-100 group">
+        <svg class="w-6 h-6 group-hover:scale-105 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v1m6 11h2m-6 0h-2v4m0-11v3m0 0h.01M12 12h4.01M16 20h4M4 12h4m12 0h.01M5 8h2a1 1 0 001-1V5a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1zm12 0h2a1 1 0 001-1V5a1 1 0 00-1-1h-2a1 1 0 00-1 1v2a1 1 0 001 1zM5 20h2a1 1 0 001-1v-2a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1z" />
+        </svg>
+        <span class="text-[9px] font-semibold mt-1">Scansiona</span>
+      </button>
+
+      <!-- Nav Button: Inventory -->
+      <button id="nav-btn-inventory" onclick="navigateTo('inventory')" class="flex flex-col items-center justify-center w-16 py-1 rounded-xl transition-all text-slate-400 hover:text-slate-100 group">
+        <svg class="w-6 h-6 group-hover:scale-105 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h7" />
+        </svg>
+        <span class="text-[9px] font-semibold mt-1">Inventario</span>
+      </button>
+
+      <!-- Nav Button: Exchange -->
+      <button id="nav-btn-exchange" onclick="navigateTo('exchange')" class="flex flex-col items-center justify-center w-16 py-1 rounded-xl transition-all text-slate-400 hover:text-slate-100 group">
+        <svg class="w-6 h-6 group-hover:scale-105 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4" />
+        </svg>
+        <span class="text-[9px] font-semibold mt-1">Dati</span>
+      </button>
+
+      <!-- Nav Button: Settings -->
+      <button id="nav-btn-settings" onclick="navigateTo('settings')" class="flex flex-col items-center justify-center w-16 py-1 rounded-xl transition-all text-slate-400 hover:text-slate-100 group">
+        <svg class="w-6 h-6 group-hover:scale-105 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+        </svg>
+        <span class="text-[9px] font-semibold mt-1">Impostazioni</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- Custom Alert/Message Dialog Modal -->
+  <div id="custom-dialog-modal" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 backdrop-blur-sm hidden">
+    <div class="max-w-md w-full mx-4 bg-slate-900 border border-slate-800 rounded-3xl p-6 shadow-2xl text-center space-y-5">
+      <div id="dialog-icon-container" class="w-12 h-12 rounded-full flex items-center justify-center mx-auto">
+        <!-- Injected SVG -->
+      </div>
+      <div class="space-y-1">
+        <h3 id="dialog-title" class="text-lg font-bold text-white">Titolo Dialog</h3>
+        <p id="dialog-message" class="text-slate-400 text-sm leading-relaxed">Messaggio del dialog.</p>
+      </div>
+      <div id="dialog-buttons" class="flex flex-col space-y-2">
+        <!-- Injected Buttons -->
+      </div>
+    </div>
+  </div>
+
+  <!-- Hidden QR Generation Canvas (for QRious PDF printing) -->
+  <canvas id="hidden-qr-canvas" class="hidden"></canvas>
+
+  <script>
+    // --- Application Constants & Default Database ---
+    const DB_KEY = 'smartmove_db';
+    const DEFAULT_ROOMS = [
+      'Ingresso',
+      'Salone',
+      'Camera Andrea',
+      'Camera Gregorio',
+      'Camera matrimoniale',
+      'Cucina',
+      'Bagno',
+      'Cantina',
+      'Balcone',
+      'Altro'
+    ];
+
+    // Global Database State
+    let db = {
+      schemaVersion: 1,
+      mode: null, // 'master' or 'family'
+      lastPrintedCode: 0,
+      rooms: [...DEFAULT_ROOMS],
+      items: [],
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString()
+    };
+
+    // UI Navigation State
+    let currentView = 'scan';
+    let html5QrScanner = null;
+
+    // Merge conflict queue
+    let mergeQueue = [];
+    let onConflictResolveCallback = null;
+
+    // --- Database Lifecycle Functions ---
+    function initDB() {
+      const stored = localStorage.getItem(DB_KEY);
+      if (stored) {
+        try {
+          const parsed = JSON.parse(stored);
+          if (parsed && parsed.schemaVersion === 1) {
+            db = parsed;
+          } else {
+            saveDB();
+          }
+        } catch (e) {
+          saveDB();
+        }
+      } else {
+        saveDB();
+      }
+      updateUIForRole();
+    }
+
+    function saveDB() {
+      db.updatedAt = new Date().toISOString();
+      localStorage.setItem(DB_KEY, JSON.stringify(db));
+      updateStats();
+    }
+
+    function updateStats() {
+      document.getElementById('header-stats-count').innerText = db.items.length;
+    }
+
+    // --- UI Helpers & Modals ---
+    function navigateTo(viewName) {
+      if (db.mode === null) {
+        showWelcomeOverlay();
+        return;
+      }
+      
+      // Stop scanner if leaving the scan view
+      if (currentView === 'scan' && viewName !== 'scan') {
+        stopQRScanner();
+      }
+
+      // Hide all sections
+      document.getElementById('view-labels').classList.add('hidden');
+      document.getElementById('view-scan').classList.add('hidden');
+      document.getElementById('view-inventory').classList.add('hidden');
+      document.getElementById('view-exchange').classList.add('hidden');
+      document.getElementById('view-settings').classList.add('hidden');
+
+      // Remove active colors from navigation
+      document.querySelectorAll('nav button').forEach(btn => {
+        btn.classList.remove('text-brand-400');
+        btn.classList.add('text-slate-400');
+      });
+
+      // Show requested view
+      const selectedViewEl = document.getElementById(`view-${viewName}`);
+      if (selectedViewEl) {
+        selectedViewEl.classList.remove('hidden');
+      }
+
+      // Highlight active nav button
+      const activeNavBtn = document.getElementById(`nav-btn-${viewName}`);
+      if (activeNavBtn) {
+        activeNavBtn.classList.remove('text-slate-400');
+        activeNavBtn.classList.add('text-brand-400');
+      }
+
+      currentView = viewName;
+
+      // Special initializations per view
+      if (viewName === 'labels') {
+        renderLabelsView();
+      } else if (viewName === 'inventory') {
+        populateFilters();
+        renderInventory();
+      } else if (viewName === 'settings') {
+        renderSettingsView();
+      } else if (viewName === 'scan') {
+        resetAssociationFlowUI();
+      }
+    }
+
+    function showWelcomeOverlay() {
+      document.getElementById('welcome-overlay').classList.remove('hidden');
+    }
+
+    function hideWelcomeOverlay() {
+      document.getElementById('welcome-overlay').classList.add('hidden');
+    }
+
+    function setAppMode(mode) {
+      db.mode = mode;
+      saveDB();
+      hideWelcomeOverlay();
+      updateUIForRole();
+      navigateTo('scan');
+    }
+
+    function updateUIForRole() {
+      const badge = document.getElementById('header-mode-badge');
+      if (db.mode === 'master') {
+        badge.innerText = 'Mac Master Corrado';
+        badge.className = 'text-[10px] font-bold tracking-wide uppercase px-2 py-0.5 rounded-full bg-indigo-500/10 text-indigo-400 mt-1 inline-block';
+        document.getElementById('nav-btn-labels').classList.remove('hidden');
+        document.getElementById('exchange-master-only-import').classList.remove('hidden');
+      } else if (db.mode === 'family') {
+        badge.innerText = 'iPhone Famiglia';
+        badge.className = 'text-[10px] font-bold tracking-wide uppercase px-2 py-0.5 rounded-full bg-teal-500/10 text-teal-400 mt-1 inline-block';
+        
+        // Hide labels tab/disable in family mode
+        const labelsBtn = document.getElementById('nav-btn-labels');
+        labelsBtn.classList.add('hidden');
+        document.getElementById('exchange-master-only-import').classList.add('hidden');
+      } else {
+        showWelcomeOverlay();
+      }
+      updateStats();
+    }
+
+    // Custom dialog system replacing native prompt, alert, confirm
+    function showCustomDialog({ title, message, iconType, buttons }) {
+      const modal = document.getElementById('custom-dialog-modal');
+      const iconContainer = document.getElementById('dialog-icon-container');
+      const titleEl = document.getElementById('dialog-title');
+      const messageEl = document.getElementById('dialog-message');
+      const buttonsContainer = document.getElementById('dialog-buttons');
+
+      titleEl.innerText = title;
+      messageEl.innerText = message;
+      buttonsContainer.innerHTML = '';
+
+      // Setup Icon Styling
+      if (iconType === 'success') {
+        iconContainer.className = 'w-12 h-12 rounded-full flex items-center justify-center mx-auto bg-emerald-500/10 text-emerald-400';
+        iconContainer.innerHTML = `<svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>`;
+      } else if (iconType === 'warning') {
+        iconContainer.className = 'w-12 h-12 rounded-full flex items-center justify-center mx-auto bg-amber-500/10 text-amber-400';
+        iconContainer.innerHTML = `<svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>`;
+      } else if (iconType === 'error') {
+        iconContainer.className = 'w-12 h-12 rounded-full flex items-center justify-center mx-auto bg-red-500/10 text-red-400';
+        iconContainer.innerHTML = `<svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>`;
+      } else {
+        iconContainer.className = 'w-12 h-12 rounded-full flex items-center justify-center mx-auto bg-brand-500/10 text-brand-400';
+        iconContainer.innerHTML = `<svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>`;
+      }
+
+      // Add Buttons
+      buttons.forEach(btnConfig => {
+        const btn = document.createElement('button');
+        btn.innerText = btnConfig.text;
+        
+        let baseStyle = "w-full py-3 px-4 rounded-xl font-semibold text-sm transition-all ";
+        if (btnConfig.style === 'primary') {
+          baseStyle += "bg-brand-600 hover:bg-brand-500 text-white shadow-lg shadow-brand-600/15";
+        } else if (btnConfig.style === 'danger') {
+          baseStyle += "bg-red-600 hover:bg-red-500 text-white shadow-lg shadow-red-600/15";
+        } else {
+          baseStyle += "bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700";
+        }
+        btn.className = baseStyle;
+
+        btn.onclick = () => {
+          modal.classList.add('hidden');
+          if (btnConfig.action) btnConfig.action();
+        };
+
+        buttonsContainer.appendChild(btn);
+      });
+
+      modal.classList.remove('hidden');
+    }
+
+    function dismissDialog() {
+      document.getElementById('custom-dialog-modal').classList.add('hidden');
+    }
+
+    // --- QR Scanner Implementation ---
+    function startQRScanner() {
+      document.getElementById('qr-placeholder').classList.add('hidden');
+      document.getElementById('btn-stop-scanner').classList.remove('hidden');
+
+      Html5Qrcode.getCameras().then(devices => {
+        if (devices && devices.length > 0) {
+          let cameraId = devices[0].id;
+          
+          // Prefer back camera if available
+          for (let device of devices) {
+            if (device.label.toLowerCase().includes('back') || device.label.toLowerCase().includes('retro')) {
+              cameraId = device.id;
+              break;
+            }
+          }
+
+          html5QrScanner = new Html5Qrcode("qr-reader");
+          html5QrScanner.start(
+            cameraId, 
+            {
+              fps: 10,
+              qrbox: { width: 250, height: 250 }
+            },
+            qrCodeMessage => {
+              // Successfully scanned QR Code
+              stopQRScanner();
+              processScannedCode(qrCodeMessage);
+            },
+            errorMessage => {
+              // Ignore noisy scan failures
+            }
+          ).catch(err => {
+            showCustomDialog({
+              title: "Errore Fotocamera",
+              message: "Impossibile avviare lo scanner QR. Verifica i permessi della fotocamera.",
+              iconType: 'error',
+              buttons: [{ text: "Ok", style: 'secondary' }]
+            });
+            stopQRScanner();
+          });
+        } else {
+          showCustomDialog({
+            title: "Nessuna Fotocamera",
+            message: "Nessun dispositivo di acquisizione video trovato.",
+            iconType: 'warning',
+            buttons: [{ text: "Ok", style: 'secondary' }]
+          });
+          stopQRScanner();
+        }
+      }).catch(err => {
+        showCustomDialog({
+          title: "Errore di accesso",
+          message: "Errore durante il recupero dei dispositivi video.",
+          iconType: 'error',
+          buttons: [{ text: "Ok", style: 'secondary' }]
+        });
+        stopQRScanner();
+      });
+    }
+
+    function stopQRScanner() {
+      document.getElementById('qr-placeholder').classList.remove('hidden');
+      document.getElementById('btn-stop-scanner').classList.add('hidden');
+      
+      if (html5QrScanner) {
+        html5QrScanner.stop().then(() => {
+          html5QrScanner = null;
+        }).catch(err => {
+          // Scanner already stopped or error
+        });
+      }
+    }
+
+    function handleManualCodeSubmit() {
+      const inputEl = document.getElementById('manual-code-input');
+      const val = inputEl.value.trim();
+      
+      if (!val) return;
+
+      // Pad with leading zeroes to ensure 4 digits
+      let parsed = parseInt(val, 10);
+      if (isNaN(parsed) || parsed <= 0) {
+        showCustomDialog({
+          title: "Codice non valido",
+          message: "Per favore inserisci un numero intero positivo progressivo.",
+          iconType: 'warning',
+          buttons: [{ text: "Riprova", style: 'secondary' }]
+        });
+        return;
+      }
+
+      const paddedCode = String(parsed).padStart(4, '0');
+      inputEl.value = '';
+      processScannedCode(paddedCode);
+    }
+
+    function processScannedCode(code) {
+      // Look up code in items
+      const existing = db.items.find(item => item.code === code);
+      if (existing) {
+        // Show item details for modification
+        showItemDetailsInScan(existing);
+      } else {
+        // Run new association flow
+        startNewAssociationFlow(code);
+      }
+    }
+
+    // --- Section: Labels PDF Generation (Mac Master Only) ---
+    function renderLabelsView() {
+      document.getElementById('labels-next-code').innerText = String(db.lastPrintedCode + 1).padStart(4, '0');
+      document.getElementById('labels-last-printed').innerText = db.lastPrintedCode > 0 
+        ? String(db.lastPrintedCode).padStart(4, '0') 
+        : 'Nessuno';
+      
+      // Update preview calculation text
+      const sheetInput = document.getElementById('labels-sheets-count');
+      const totalPreview = document.getElementById('labels-preview-total-codes');
+      sheetInput.oninput = () => {
+        let count = parseInt(sheetInput.value, 10) || 0;
+        totalPreview.innerText = `(= ${count * 2} codici univoci)`;
+      };
+    }
+
+    function generateLabelsPDF() {
+      if (db.mode !== 'master') {
+        showCustomDialog({
+          title: "Azione non consentita",
+          message: "Solo il Mac Master Corrado può generare nuove etichette.",
+          iconType: 'warning',
+          buttons: [{ text: "Ok", style: 'secondary' }]
+        });
+        return;
+      }
+
+      const sheetCountInput = document.getElementById('labels-sheets-count');
+      const sheetCount = parseInt(sheetCountInput.value, 10);
+      if (isNaN(sheetCount) || sheetCount < 1) {
+        showCustomDialog({
+          title: "Valore non valido",
+          message: "Scegli un numero di fogli valido (almeno 1).",
+          iconType: 'warning',
+          buttons: [{ text: "Chiudi", style: 'secondary' }]
+        });
+        return;
+      }
+
+      const startCode = db.lastPrintedCode + 1;
+      const codesNeeded = sheetCount * 2;
+      const endCode = db.lastPrintedCode + codesNeeded;
+
+      // Load jsPDF from window
+      const { jsPDF } = window.jspdf;
+      const doc = new jsPDF({
+        orientation: 'p',
+        unit: 'mm',
+        format: 'a4'
+      });
+
+      // Page dimensions
+      const pageWidth = 210;
+      const pageHeight = 297;
+      
+      // Target dimensions for 4 x A6 on A4
+      const labelW = 105;
+      const labelH = 148.5;
+
+      let currentCodePointer = startCode;
+
+      // QR Generator Instance
+      const qrCanvas = document.getElementById('hidden-qr-canvas');
+      const qr = new QRious({
+        element: qrCanvas,
+        size: 200,
+        level: 'H'
+      });
+
+      for (let s = 0; s < sheetCount; s++) {
+        if (s > 0) doc.addPage();
+
+        // 2 unique codes per sheet, printed twice
+        const codeA = String(currentCodePointer++).padStart(4, '0');
+        const codeB = String(currentCodePointer++).padStart(4, '0');
+
+        const layout = [
+          { x: 0, y: 0, code: codeA },          // Top-Left
+          { x: labelW, y: 0, code: codeA },     // Top-Right
+          { x: 0, y: labelH, code: codeB },     // Bottom-Left
+          { x: labelW, y: labelH, code: codeB }  // Bottom-Right
+        ];
+
+        layout.forEach(item => {
+          const { x, y, code } = item;
+
+          // Draw dotted boundary lines for cutting guides
+          doc.setLineDashPattern([2, 2], 0);
+          doc.setDrawColor(180, 180, 180);
+          doc.rect(x, y, labelW, labelH);
+
+          // Draw QR Code
+          qr.value = code;
+          const qrDataUrl = qrCanvas.toDataURL('image/png');
+          doc.addImage(qrDataUrl, 'PNG', x + 15, y + 15, 35, 35);
+
+          // Draw human readable big text code
+          doc.setFont('Helvetica', 'bold');
+          doc.setFontSize(28);
+          doc.setTextColor(0, 0, 0);
+          doc.text(code, x + 65, y + 37);
+
+          // Draw instructions
+          doc.setFont('Helvetica', 'normal');
+          doc.setFontSize(10);
+          doc.setTextColor(100, 100, 100);
+          doc.text("Scrivi destinazione:", x + 15, y + 68);
+
+          // Draw writing box for marker
+          doc.setLineDashPattern([], 0);
+          doc.setDrawColor(0, 0, 0);
+          doc.setLineWidth(0.5);
+          doc.rect(x + 15, y + 74, 75, 55);
+          
+          // Subtle watermark inside the writing box
+          doc.setFont('Helvetica', 'italic');
+          doc.setFontSize(7);
+          doc.setTextColor(200, 200, 200);
+          doc.text("es: CUCINA, INGRESSO, CAMERA", x + 18, y + 125);
+        });
+      }
+
+      // Trigger PDF download
+      doc.save(`smartmove-etichette-${startCode}-${endCode}.pdf`);
+
+      // Update printed code count and save state
+      db.lastPrintedCode = endCode;
+      saveDB();
+
+      showCustomDialog({
+        title: "PDF Generato",
+        message: `Generato con successo il file PDF con le etichette da ${String(startCode).padStart(4, '0')} a ${String(endCode).padStart(4, '0')}.`,
+        iconType: 'success',
+        buttons: [{ text: "OK", style: 'primary' }]
+      });
+
+      renderLabelsView();
+    }
+
+    // --- Section: Association & Scanning Flows ---
+    function resetAssociationFlowUI() {
+      const container = document.getElementById('association-flow-container');
+      container.innerHTML = '';
+      container.classList.add('hidden');
+    }
+
+    function startNewAssociationFlow(code) {
+      resetAssociationFlowUI();
+      const container = document.getElementById('association-flow-container');
+      container.classList.remove('hidden');
+
+      container.innerHTML = `
+        <div class="bg-slate-900 border border-brand-500/30 rounded-3xl p-6 shadow-xl space-y-6 animate-pulse-once">
+          <div class="space-y-1">
+            <span class="text-[10px] font-bold text-brand-400 uppercase tracking-widest">Registrazione</span>
+            <h3 class="text-xl font-extrabold text-white">Codice ${code} non associato</h3>
+            <p class="text-xs text-slate-400">Seleziona cosa vuoi registrare per questo codice QR fisso.</p>
+          </div>
+
+          <div class="grid grid-cols-2 gap-4">
+            <button onclick="renderNewItemForm('${code}', 'furniture')" class="p-5 bg-slate-800 hover:bg-slate-800/80 border border-slate-700/60 hover:border-brand-500 rounded-2xl flex flex-col items-center justify-center text-center transition-all group">
+              <div class="w-12 h-12 bg-indigo-500/10 text-indigo-400 rounded-xl flex items-center justify-center mb-3">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" />
+                </svg>
+              </div>
+              <span class="font-bold text-white text-sm">Mobile / Contenitore</span>
+              <span class="text-[10px] text-slate-400 mt-1">Armadi, librerie, letti</span>
+            </button>
+
+            <button onclick="renderNewItemForm('${code}', 'box')" class="p-5 bg-slate-800 hover:bg-slate-800/80 border border-slate-700/60 hover:border-brand-500 rounded-2xl flex flex-col items-center justify-center text-center transition-all group">
+              <div class="w-12 h-12 bg-amber-500/10 text-amber-400 rounded-xl flex items-center justify-center mb-3">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4" />
+                </svg>
+              </div>
+              <span class="font-bold text-white text-sm">Scatolone</span>
+              <span class="text-[10px] text-slate-400 mt-1">Quaderni, vestiti, posate</span>
+            </button>
+          </div>
+          
+          <button onclick="resetAssociationFlowUI()" class="w-full bg-slate-950 text-slate-400 border border-slate-800 hover:border-slate-700 hover:text-white py-3 rounded-xl text-xs font-semibold transition-all">Annulla</button>
+        </div>
+      `;
+      // Scroll to show flow
+      container.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+
+    function renderNewItemForm(code, type) {
+      const container = document.getElementById('association-flow-container');
+      
+      let html = '';
+
+      if (type === 'furniture') {
+        // Room select options
+        let roomOptions = db.rooms.map(room => `<option value="${room}">${room}</option>`).join('');
+        
+        html = `
+          <div class="bg-slate-900 border border-slate-800 rounded-3xl p-6 shadow-xl space-y-5">
+            <div class="flex justify-between items-center border-b border-slate-800 pb-3">
+              <div>
+                <span class="text-[10px] font-bold text-indigo-400 uppercase tracking-wider">Nuovo Mobile / Contenitore</span>
+                <h3 class="text-xl font-extrabold text-white">Associa QR ${code}</h3>
+              </div>
+              <span class="px-2.5 py-1 rounded-full text-xs font-semibold bg-indigo-500/10 text-indigo-400">Mobile</span>
+            </div>
+
+            <div class="space-y-4">
+              <div>
+                <label for="form-item-name" class="block text-xs font-bold text-slate-300 uppercase tracking-wider mb-2">Nome Mobile</label>
+                <input type="text" id="form-item-name" placeholder="Es. Libreria Soggiorno" class="w-full bg-slate-950 border border-slate-800 focus:border-brand-500 focus:ring-1 focus:ring-brand-500 rounded-xl px-4 py-3 text-sm text-white outline-none transition-all">
+              </div>
+
+              <div>
+                <div class="flex justify-between items-center mb-2">
+                  <label for="form-item-room" class="block text-xs font-bold text-slate-300 uppercase tracking-wider">Stanza Destinazione</label>
+                  <button onclick="promptAddNewRoom('form-item-room')" class="text-[10px] font-bold text-brand-400 hover:text-brand-300">+ Aggiungi Stanza</button>
+                </div>
+                <select id="form-item-room" class="w-full bg-slate-950 border border-slate-800 focus:border-brand-500 focus:ring-1 focus:ring-brand-500 rounded-xl px-4 py-3 text-sm text-white outline-none transition-all">
+                  <option value="" disabled selected>Seleziona stanza...</option>
+                  ${roomOptions}
+                </select>
+              </div>
+
+              <div>
+                <label for="form-item-notes" class="block text-xs font-bold text-slate-300 uppercase tracking-wider mb-2">Note Eventuali (Opzionale)</label>
+                <textarea id="form-item-notes" placeholder="Dettagli aggiuntivi..." rows="2" class="w-full bg-slate-950 border border-slate-800 focus:border-brand-500 focus:ring-1 focus:ring-brand-500 rounded-xl px-4 py-3 text-sm text-white outline-none transition-all"></textarea>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-3 pt-2">
+              <button onclick="startNewAssociationFlow('${code}')" class="bg-slate-950 text-slate-400 border border-slate-800 hover:border-slate-700 hover:text-white py-3 rounded-xl text-xs font-bold transition-all">Indietro</button>
+              <button onclick="submitNewItem('${code}', 'furniture')" class="bg-brand-600 hover:bg-brand-500 text-white py-3 rounded-xl text-xs font-bold shadow-lg shadow-brand-600/25 transition-all">Salva Associazione</button>
+            </div>
+          </div>
+        `;
+      } else if (type === 'box') {
+        // Furniture selection options
+        const parentMobili = db.items.filter(i => i.type === 'furniture');
+        let parentOptions = parentMobili.map(m => `<option value="${m.code}">${m.name} (${m.room})</option>`).join('');
+
+        if (parentMobili.length === 0) {
+          parentOptions = `<option value="" disabled>Nessun mobile registrato. Registra prima un mobile.</option>`;
+        }
+
+        html = `
+          <div class="bg-slate-900 border border-slate-800 rounded-3xl p-6 shadow-xl space-y-5">
+            <div class="flex justify-between items-center border-b border-slate-800 pb-3">
+              <div>
+                <span class="text-[10px] font-bold text-amber-400 uppercase tracking-wider">Nuovo Scatolone</span>
+                <h3 class="text-xl font-extrabold text-white">Associa QR ${code}</h3>
+              </div>
+              <span class="px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-500/10 text-amber-400">Scatolone</span>
+            </div>
+
+            <div class="space-y-4">
+              <div>
+                <label for="form-item-parent" class="block text-xs font-bold text-slate-300 uppercase tracking-wider mb-2">Collega a Mobile / Contenitore Padre</label>
+                <select id="form-item-parent" class="w-full bg-slate-950 border border-slate-800 focus:border-brand-500 focus:ring-1 focus:ring-brand-500 rounded-xl px-4 py-3 text-sm text-white outline-none transition-all">
+                  <option value="" disabled selected>Seleziona mobile padre...</option>
+                  ${parentOptions}
+                </select>
+                <span class="text-[10px] text-slate-400 mt-1 block">Erediterà automaticamente la stanza del mobile padre.</span>
+              </div>
+
+              <div>
+                <label for="form-item-contents" class="block text-xs font-bold text-slate-300 uppercase tracking-wider mb-2">Contenuto dello scatolone</label>
+                <textarea id="form-item-contents" placeholder="Elenca gli oggetti contenuti (Es. Quaderni, Libri di testo, penne, matite...)" rows="3" class="w-full bg-slate-950 border border-slate-800 focus:border-brand-500 focus:ring-1 focus:ring-brand-500 rounded-xl px-4 py-3 text-sm text-white outline-none transition-all"></textarea>
+              </div>
+
+              <div>
+                <label for="form-item-notes" class="block text-xs font-bold text-slate-300 uppercase tracking-wider mb-2">Note Eventuali (Opzionale)</label>
+                <textarea id="form-item-notes" placeholder="Dettagli aggiuntivi..." rows="2" class="w-full bg-slate-950 border border-slate-800 focus:border-brand-500 focus:ring-1 focus:ring-brand-500 rounded-xl px-4 py-3 text-sm text-white outline-none transition-all"></textarea>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-3 pt-2">
+              <button onclick="startNewAssociationFlow('${code}')" class="bg-slate-950 text-slate-400 border border-slate-800 hover:border-slate-700 hover:text-white py-3 rounded-xl text-xs font-bold transition-all">Indietro</button>
+              <button onclick="submitNewItem('${code}', 'box')" class="bg-brand-600 hover:bg-brand-500 text-white py-3 rounded-xl text-xs font-bold shadow-lg shadow-brand-600/25 transition-all">Salva Associazione</button>
+            </div>
+          </div>
+        `;
+      }
+
+      container.innerHTML = html;
+      container.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+
+    function promptAddNewRoom(selectElementId) {
+      // Trigger modal custom to insert a room name
+      let inputVal = '';
+      
+      const modalHtml = `
+        <div class="space-y-3">
+          <input type="text" id="dialog-prompt-input" placeholder="Es. Corridoio" class="w-full bg-slate-950 border border-slate-800 focus:border-brand-500 rounded-xl px-3 py-2.5 text-sm text-white outline-none">
+        </div>
+      `;
+
+      showCustomDialog({
+        title: "Aggiungi nuova stanza",
+        message: "Inserisci il nome della stanza da aggiungere al volo nell'elenco globale:",
+        iconType: 'info',
+        buttons: [
+          {
+            text: "Salva Stanza",
+            style: 'primary',
+            action: () => {
+              const name = document.getElementById('dialog-prompt-input').value.trim();
+              if (name && !db.rooms.includes(name)) {
+                db.rooms.push(name);
+                saveDB();
+                
+                // Repopulate standard selector
+                const selectEl = document.getElementById(selectElementId);
+                if (selectEl) {
+                  const opt = document.createElement('option');
+                  opt.value = name;
+                  opt.text = name;
+                  selectEl.add(opt);
+                  selectEl.value = name;
+                }
+              }
+            }
+          },
+          { text: "Annulla", style: 'secondary' }
+        ]
+      });
+
+      // Inject the input markup in the dialog message zone dynamically
+      document.getElementById('dialog-message').insertAdjacentHTML('afterend', modalHtml);
+      document.getElementById('dialog-prompt-input').focus();
+    }
+
+    function submitNewItem(code, type) {
+      const now = new Date().toISOString();
+      let newItem = {
+        code: code,
+        type: type,
+        createdAt: now,
+        updatedAt: now,
+        notes: document.getElementById('form-item-notes').value.trim()
+      };
+
+      if (type === 'furniture') {
+        const name = document.getElementById('form-item-name').value.trim();
+        const room = document.getElementById('form-item-room').value;
+
+        if (!name || !room) {
+          showCustomDialog({
+            title: "Dati incompleti",
+            message: "Per favore inserisci il Nome del Mobile ed assegna una Stanza.",
+            iconType: 'warning',
+            buttons: [{ text: "Ok", style: 'secondary' }]
+          });
+          return;
+        }
+
+        newItem.name = name;
+        newItem.room = room;
+        newItem.parentCode = null;
+        newItem.contents = '';
+
+      } else if (type === 'box') {
+        const parentCode = document.getElementById('form-item-parent').value;
+        const contents = document.getElementById('form-item-contents').value.trim();
+
+        if (!parentCode || !contents) {
+          showCustomDialog({
+            title: "Dati incompleti",
+            message: "Per favore seleziona il Mobile Padre ed indica il Contenuto dello scatolone (almeno 250 caratteri raccomandati per catalogazioni precise).",
+            iconType: 'warning',
+            buttons: [{ text: "Ok", style: 'secondary' }]
+          });
+          return;
+        }
+
+        // Inherit room from parent furniture
+        const parentItem = db.items.find(i => i.code === parentCode);
+        if (!parentItem) return;
+
+        newItem.name = `Scatolone ${code}`;
+        newItem.room = parentItem.room;
+        newItem.parentCode = parentCode;
+        newItem.contents = contents;
+      }
+
+      // Add to database and save
+      db.items.push(newItem);
+      saveDB();
+
+      // Show Successful Association Screen
+      renderSuccessScreen(newItem);
+    }
+
+    function renderSuccessScreen(item) {
+      const container = document.getElementById('association-flow-container');
+      
+      container.innerHTML = `
+        <div class="bg-emerald-950/20 border border-emerald-500/40 rounded-3xl p-6 shadow-xl space-y-6 text-center">
+          <div class="w-14 h-14 bg-emerald-500/10 text-emerald-400 rounded-full flex items-center justify-center mx-auto">
+            <svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"/>
+            </svg>
+          </div>
+
+          <div class="space-y-1">
+            <div class="text-xs text-emerald-400 font-bold uppercase tracking-wider">Associazione Salvata con Successo!</div>
+            <div class="text-slate-300 text-sm mt-1">Registrato: <strong class="text-white">${item.code}</strong> - ${item.type === 'furniture' ? item.name : 'Scatolone'} → ${item.room}</div>
+          </div>
+
+          <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-3">
+            <span class="block text-[10px] font-bold text-slate-500 uppercase tracking-widest">Scrivi sull'etichetta fisica a pennarello</span>
+            <div class="text-3xl font-black tracking-tight text-white border-2 border-dashed border-slate-700 bg-slate-950 p-4 rounded-xl font-mono select-all">
+              ${item.room.toUpperCase()}
+            </div>
+            <span class="block text-[10px] text-slate-400 leading-normal">Scrivi questo testo nello spazio bianco. I traslocatori leggeranno solo questa scritta a pennarello.</span>
+          </div>
+
+          <button onclick="resetAssociationFlowUI()" class="w-full bg-emerald-600 hover:bg-emerald-500 text-white font-bold py-3.5 px-5 rounded-2xl transition-all shadow-lg shadow-emerald-600/20">
+            Fatto
+          </button>
+        </div>
+      `;
+      container.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+
+    // --- Detail & Modification Flow ---
+    function showItemDetailsInScan(item) {
+      resetAssociationFlowUI();
+      const container = document.getElementById('association-flow-container');
+      container.classList.remove('hidden');
+
+      const isBox = item.type === 'box';
+      let parentSection = '';
+
+      if (isBox) {
+        const parentMobili = db.items.filter(i => i.type === 'furniture');
+        let parentOptions = parentMobili.map(m => `
+          <option value="${m.code}" ${m.code === item.parentCode ? 'selected' : ''}>${m.name} (${m.room})</option>
+        `).join('');
+
+        parentSection = `
+          <div>
+            <label for="detail-item-parent" class="block text-xs font-bold text-slate-300 uppercase tracking-wider mb-2">Mobile Padre Collegato</label>
+            <select id="detail-item-parent" onchange="handleDetailParentChange('${item.code}')" class="w-full bg-slate-950 border border-slate-800 focus:border-brand-500 rounded-xl px-4 py-3 text-sm text-white outline-none transition-all">
+              ${parentOptions}
+            </select>
+          </div>
+        `;
+      }
+
+      // Rooms select
+      let roomOptions = db.rooms.map(room => `
+        <option value="${room}" ${room === item.room ? 'selected' : ''}>${room}</option>
+      `).join('');
+
+      container.innerHTML = `
+        <div class="bg-slate-900 border border-slate-800 rounded-3xl p-6 shadow-xl space-y-5">
+          <div class="flex justify-between items-center border-b border-slate-800 pb-3">
+            <div>
+              <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Visualizzazione & Modifica</span>
+              <h3 class="text-xl font-extrabold text-white">QR Code ${item.code}</h3>
+            </div>
+            <span class="px-2.5 py-1 rounded-full text-xs font-semibold ${isBox ? 'bg-amber-500/10 text-amber-400' : 'bg-indigo-500/10 text-indigo-400'}">
+              ${isBox ? 'Scatolone' : 'Mobile'}
+            </span>
+          </div>
+
+          <div class="space-y-4">
+            ${!isBox ? `
+              <div>
+                <label for="detail-item-name" class="block text-xs font-bold text-slate-300 uppercase tracking-wider mb-2">Nome Mobile</label>
+                <input type="text" id="detail-item-name" value="${item.name || ''}" class="w-full bg-slate-950 border border-slate-800 focus:border-brand-500 rounded-xl px-4 py-3 text-sm text-white outline-none transition-all">
+              </div>
+            ` : ''}
+
+            ${isBox ? parentSection : `
+              <div>
+                <div class="flex justify-between items-center mb-2">
+                  <label for="detail-item-room" class="block text-xs font-bold text-slate-300 uppercase tracking-wider">Stanza Destinazione</label>
+                  <button onclick="promptAddNewRoom('detail-item-room')" class="text-[10px] font-bold text-brand-400 hover:text-brand-300">+ Aggiungi Stanza</button>
+                </div>
+                <select id="detail-item-room" class="w-full bg-slate-950 border border-slate-800 focus:border-brand-500 rounded-xl px-4 py-3 text-sm text-white outline-none transition-all">
+                  ${roomOptions}
+                </select>
+              </div>
+            `}
+
+            ${isBox ? `
+              <div>
+                <label for="detail-item-contents" class="block text-xs font-bold text-slate-300 uppercase tracking-wider mb-2">Contenuto</label>
+                <textarea id="detail-item-contents" rows="3" class="w-full bg-slate-950 border border-slate-800 focus:border-brand-500 rounded-xl px-4 py-3 text-sm text-white outline-none transition-all">${item.contents || ''}</textarea>
+              </div>
+            ` : ''}
+
+            <div>
+              <label for="detail-item-notes" class="block text-xs font-bold text-slate-300 uppercase tracking-wider mb-2">Note</label>
+              <textarea id="detail-item-notes" rows="2" class="w-full bg-slate-950 border border-slate-800 focus:border-brand-500 rounded-xl px-4 py-3 text-sm text-white outline-none transition-all">${item.notes || ''}</textarea>
+            </div>
+          </div>
+
+          <div class="pt-2 flex flex-col space-y-2">
+            <div class="grid grid-cols-2 gap-2">
+              <button onclick="updateExistingItem('${item.code}')" class="bg-brand-600 hover:bg-brand-500 text-white font-bold py-3.5 rounded-xl text-xs transition-all shadow-lg shadow-brand-600/15">Salva Modifiche</button>
+              <button onclick="resetAssociationFlowUI()" class="bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold py-3.5 rounded-xl text-xs border border-slate-700 transition-all">Chiudi</button>
+            </div>
+            
+            <button onclick="deleteItemConfirmation('${item.code}')" class="w-full bg-red-950/40 hover:bg-red-900/30 border border-red-900 text-red-400 font-semibold py-2.5 rounded-xl text-xs transition-all">
+              Elimina questa registrazione
+            </button>
+          </div>
+        </div>
+      `;
+      container.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+
+    function handleDetailParentChange(boxCode) {
+      const parentCode = document.getElementById('detail-item-parent').value;
+      const parentItem = db.items.find(i => i.code === parentCode);
+      if (!parentItem) return;
+
+      showCustomDialog({
+        title: "Aggiorna Stanza Destinazione?",
+        message: `Il mobile padre '${parentItem.name}' si trova in: ${parentItem.room}. Vuoi aggiornare anche la stanza di destinazione dello scatolone in ${parentItem.room}?`,
+        iconType: 'info',
+        buttons: [
+          {
+            text: "Sì, Aggiorna",
+            style: 'primary',
+            action: () => {
+              // We'll update the room on save or dynamically, but we handle it on saving
+            }
+          },
+          { text: "No, mantieni", style: 'secondary' }
+        ]
+      });
+    }
+
+    function updateExistingItem(code) {
+      const item = db.items.find(i => i.code === code);
+      if (!item) return;
+
+      const isBox = item.type === 'box';
+      const notes = document.getElementById('detail-item-notes').value.trim();
+
+      if (!isBox) {
+        const name = document.getElementById('detail-item-name').value.trim();
+        const room = document.getElementById('detail-item-room').value;
+
+        if (!name || !room) {
+          showCustomDialog({
+            title: "Dati non validi",
+            message: "Nome e Stanza del mobile sono campi obbligatori.",
+            iconType: 'warning',
+            buttons: [{ text: "Ok", style: 'secondary' }]
+          });
+          return;
+        }
+
+        const oldRoom = item.room;
+        item.name = name;
+        item.room = room;
+        item.notes = notes;
+
+        // If room of parent changed, cascade/propose update to child boxes
+        if (oldRoom !== room) {
+          const childBoxes = db.items.filter(i => i.type === 'box' && i.parentCode === code);
+          if (childBoxes.length > 0) {
+            childBoxes.forEach(box => {
+              box.room = room;
+              box.updatedAt = new Date().toISOString();
+            });
+          }
+        }
+
+      } else {
+        const parentCode = document.getElementById('detail-item-parent').value;
+        const contents = document.getElementById('detail-item-contents').value.trim();
+
+        if (!parentCode || !contents) {
+          showCustomDialog({
+            title: "Dati non validi",
+            message: "Seleziona un mobile padre e fornisci una descrizione del contenuto.",
+            iconType: 'warning',
+            buttons: [{ text: "Ok", style: 'secondary' }]
+          });
+          return;
+        }
+
+        const parentItem = db.items.find(i => i.code === parentCode);
+        if (parentItem) {
+          item.room = parentItem.room;
+        }
+        item.parentCode = parentCode;
+        item.contents = contents;
+        item.notes = notes;
+      }
+
+      item.updatedAt = new Date().toISOString();
+      saveDB();
+
+      showCustomDialog({
+        title: "Modifiche Salvate",
+        message: "Oggetto aggiornato con successo nel database locale.",
+        iconType: 'success',
+        buttons: [{ text: "Bene", style: 'primary' }]
+      });
+
+      resetAssociationFlowUI();
+      if (currentView === 'inventory') {
+        renderInventory();
+      }
+    }
+
+    function deleteItemConfirmation(code) {
+      const item = db.items.find(i => i.code === code);
+      if (!item) return;
+
+      let msg = `Sei sicuro di voler eliminare definitivamente l'oggetto ${item.code} (${item.type === 'furniture' ? item.name : 'Scatolone'})?`;
+      if (item.type === 'furniture') {
+        const children = db.items.filter(i => i.parentCode === code);
+        if (children.length > 0) {
+          msg += ` ATTENZIONE: Questo mobile ha ${children.length} scatoloni collegati. Se continui, gli scatoloni diventeranno orfani.`;
+        }
+      }
+
+      showCustomDialog({
+        title: "Conferma eliminazione",
+        message: msg,
+        iconType: 'warning',
+        buttons: [
+          {
+            text: "Sì, Elimina",
+            style: 'danger',
+            action: () => {
+              // Delete item
+              db.items = db.items.filter(i => i.code !== code);
+              
+              // Orphan children boxes
+              db.items.forEach(i => {
+                if (i.parentCode === code) {
+                  i.parentCode = null;
+                  i.updatedAt = new Date().toISOString();
+                }
+              });
+
+              saveDB();
+              resetAssociationFlowUI();
+              
+              if (currentView === 'inventory') {
+                renderInventory();
+              }
+              
+              showCustomDialog({
+                title: "Eliminato",
+                message: "L'associazione è stata rimossa dal database locale.",
+                iconType: 'success',
+                buttons: [{ text: "Ok", style: 'secondary' }]
+              });
+            }
+          },
+          { text: "Annulla", style: 'secondary' }
+        ]
+      });
+    }
+
+    // --- Section: Inventory View (Tree Architecture) ---
+    function populateFilters() {
+      const roomFilter = document.getElementById('inventory-filter-room');
+      const savedVal = roomFilter.value;
+
+      roomFilter.innerHTML = '<option value="">Tutte le stanze</option>';
+      db.rooms.forEach(room => {
+        const opt = document.createElement('option');
+        opt.value = room;
+        opt.innerText = room;
+        roomFilter.appendChild(opt);
+      });
+
+      roomFilter.value = savedVal;
+    }
+
+    function renderInventory() {
+      const container = document.getElementById('inventory-tree-container');
+      const searchVal = document.getElementById('inventory-search').value.toLowerCase().trim();
+      const filterRoom = document.getElementById('inventory-filter-room').value;
+      const filterType = document.getElementById('inventory-filter-type').value;
+
+      container.innerHTML = '';
+
+      // Group items by room
+      const grouped = {};
+      db.rooms.forEach(r => {
+        grouped[r] = {
+          furniture: [],
+          orphanedBoxes: []
+        };
+      });
+
+      // Populate grouped
+      db.items.forEach(item => {
+        // Apply Filters
+        if (filterRoom && item.room !== filterRoom) return;
+        if (filterType && item.type !== filterType) return;
+        
+        if (searchVal) {
+          const matchCode = item.code.includes(searchVal);
+          const matchName = item.name && item.name.toLowerCase().includes(searchVal);
+          const matchContents = item.contents && item.contents.toLowerCase().includes(searchVal);
+          const matchNotes = item.notes && item.notes.toLowerCase().includes(searchVal);
+
+          if (!matchCode && !matchName && !matchContents && !matchNotes) {
+            return;
+          }
+        }
+
+        // Add to group
+        const targetRoom = item.room || 'Altro';
+        if (!grouped[targetRoom]) {
+          grouped[targetRoom] = { furniture: [], orphanedBoxes: [] };
+        }
+
+        if (item.type === 'furniture') {
+          grouped[targetRoom].furniture.push(item);
+        } else if (item.type === 'box') {
+          if (item.parentCode) {
+            // Find parent to make sure it's in the same room
+            const parent = db.items.find(p => p.code === item.parentCode);
+            if (parent) {
+              // Handled within furniture rendering
+            } else {
+              grouped[targetRoom].orphanedBoxes.push(item);
+            }
+          } else {
+            grouped[targetRoom].orphanedBoxes.push(item);
+          }
+        }
+      });
+
+      // Render Tree
+      let renderedSomething = false;
+
+      Object.keys(grouped).forEach(roomName => {
+        const roomData = grouped[roomName];
+        
+        // Find boxes associated with furniture inside this room
+        const roomFurnitureCodes = roomData.furniture.map(f => f.code);
+        const childrenBoxes = db.items.filter(i => i.type === 'box' && roomFurnitureCodes.includes(i.parentCode));
+
+        // Skip rendering this room if empty under current filters
+        if (roomData.furniture.length === 0 && roomData.orphanedBoxes.length === 0 && childrenBoxes.length === 0) {
+          return;
+        }
+
+        renderedSomething = true;
+
+        const roomDiv = document.createElement('div');
+        roomDiv.className = "bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden shadow-md";
+
+        // Room Header
+        let headerHtml = `
+          <div class="bg-slate-800/40 px-5 py-3 border-b border-slate-800 flex items-center justify-between">
+            <span class="font-bold text-slate-200 text-sm tracking-wide uppercase">${roomName}</span>
+            <span class="text-[10px] font-bold text-slate-500 bg-slate-950 px-2.5 py-0.5 rounded-full">
+              ${roomData.furniture.length} mob. | ${roomData.orphanedBoxes.length + childrenBoxes.length} scat.
+            </span>
+          </div>
+          <div class="p-4 space-y-3">
+        `;
+
+        // Render Furniture
+        roomData.furniture.forEach(f => {
+          const boxesOfFurniture = db.items.filter(i => i.type === 'box' && i.parentCode === f.code);
+          
+          headerHtml += `
+            <div class="bg-slate-950/60 rounded-xl p-3 border border-indigo-900/10">
+              <div onclick="openItemFromInventory('${f.code}')" class="flex items-start justify-between cursor-pointer hover:bg-slate-850 p-1 rounded transition-all">
+                <div class="space-y-0.5">
+                  <div class="font-semibold text-xs text-white">${f.name}</div>
+                  ${f.notes ? `<div class="text-[10px] text-slate-500 italic">Note: ${f.notes}</div>` : ''}
+                </div>
+                <div class="text-[10px] font-mono font-bold bg-indigo-500/10 text-indigo-400 px-2 py-0.5 rounded border border-indigo-500/20">
+                  QR ${f.code}
+                </div>
+              </div>
+          `;
+
+          // Render children boxes
+          if (boxesOfFurniture.length > 0) {
+            headerHtml += `<div class="mt-2.5 pl-4 border-l-2 border-slate-800 space-y-2">`;
+            boxesOfFurniture.forEach(b => {
+              headerHtml += `
+                <div onclick="openItemFromInventory('${b.code}')" class="flex items-start justify-between cursor-pointer p-2 bg-slate-900/50 hover:bg-slate-850 rounded-lg transition-all border border-slate-800/50">
+                  <div class="space-y-1 pr-2">
+                    <div class="text-[11px] font-semibold text-slate-300">Scatolone ${b.code}</div>
+                    <div class="text-[10px] text-slate-400 leading-normal line-clamp-2">${b.contents}</div>
+                    ${b.notes ? `<div class="text-[9px] text-slate-500 italic">Note: ${b.notes}</div>` : ''}
+                  </div>
+                  <div class="text-[9px] font-mono font-bold bg-amber-500/10 text-amber-400 px-1.5 py-0.5 rounded border border-amber-500/20 shrink-0">
+                    QR ${b.code}
+                  </div>
+                </div>
+              `;
+            });
+            headerHtml += `</div>`;
+          }
+
+          headerHtml += `</div>`;
+        });
+
+        // Render Orphaned Boxes
+        if (roomData.orphanedBoxes.length > 0) {
+          headerHtml += `
+            <div class="space-y-2 pt-2 border-t border-slate-800/60">
+              <span class="block text-[9px] font-bold text-slate-500 uppercase tracking-widest pl-1">Scatoloni Scollegati</span>
+          `;
+          
+          roomData.orphanedBoxes.forEach(b => {
+            headerHtml += `
+              <div onclick="openItemFromInventory('${b.code}')" class="flex items-start justify-between cursor-pointer p-3 bg-slate-950/40 hover:bg-slate-850 rounded-xl transition-all border border-slate-800/40">
+                <div class="space-y-1 pr-2">
+                  <div class="text-[11px] font-semibold text-slate-300">Scatolone ${b.code} (Scollegato)</div>
+                  <div class="text-[10px] text-slate-400 leading-normal line-clamp-2">${b.contents}</div>
+                  ${b.notes ? `<div class="text-[9px] text-slate-500 italic">Note: ${b.notes}</div>` : ''}
+                </div>
+                <div class="text-[9px] font-mono font-bold bg-amber-500/10 text-amber-400 px-1.5 py-0.5 rounded border border-amber-500/20 shrink-0">
+                  QR ${b.code}
+                </div>
+              </div>
+            `;
+          });
+          headerHtml += `</div>`;
+        }
+
+        headerHtml += `</div>`;
+        roomDiv.innerHTML = headerHtml;
+        container.appendChild(roomDiv);
+      });
+
+      if (!renderedSomething) {
+        container.innerHTML = `
+          <div class="bg-slate-900 border border-slate-800 rounded-3xl p-8 text-center text-slate-500 space-y-2">
+            <svg class="w-8 h-8 mx-auto text-slate-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4" />
+            </svg>
+            <p class="text-sm font-semibold">Nessun oggetto trovato</p>
+            <p class="text-xs">Prova a cambiare filtri o cerca un altro codice.</p>
+          </div>
+        `;
+      }
+    }
+
+    function openItemFromInventory(code) {
+      navigateTo('scan');
+      processScannedCode(code);
+    }
+
+    // --- Section: Import / Export Logic (JSON exchanging & conflict resolution) ---
+    function exportFamilyData() {
+      const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(db, null, 2));
+      const downloadAnchor = document.createElement('a');
+      
+      const now = new Date();
+      const year = now.getFullYear();
+      const month = String(now.getMonth() + 1).padStart(2, '0');
+      const day = String(now.getDate()).padStart(2, '0');
+      const hour = String(now.getHours()).padStart(2, '0');
+      const minute = String(now.getMinutes()).padStart(2, '0');
+
+      downloadAnchor.setAttribute("href", dataStr);
+      downloadAnchor.setAttribute("download", `smartmove-export-${year}-${month}-${day}-${hour}${minute}.json`);
+      document.body.appendChild(downloadAnchor);
+      downloadAnchor.click();
+      downloadAnchor.remove();
+    }
+
+    function downloadBackup() {
+      const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(db, null, 2));
+      const downloadAnchor = document.createElement('a');
+      downloadAnchor.setAttribute("href", dataStr);
+      downloadAnchor.setAttribute("download", `smartmove-backup-${Date.now()}.json`);
+      document.body.appendChild(downloadAnchor);
+      downloadAnchor.click();
+      downloadAnchor.remove();
+    }
+
+    function createAutomaticBackup() {
+      // Save current DB in localStorage under backup key before overwriting
+      const backupKey = `smartmove_db_backup_${Date.now()}`;
+      localStorage.setItem(backupKey, JSON.stringify(db));
+    }
+
+    function handleMergeImportFile(event) {
+      if (db.mode !== 'master') return;
+
+      const file = event.target.files[0];
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        try {
+          const imported = JSON.parse(e.target.result);
+          if (!imported || !Array.isArray(imported.items)) {
+            throw new Error("Formato file non valido");
+          }
+
+          mergeQueue = [];
+          
+          imported.items.forEach(importedItem => {
+            const existing = db.items.find(i => i.code === importedItem.code);
+            if (existing) {
+              // Detect actual diffs
+              const diffName = existing.name !== importedItem.name;
+              const diffRoom = existing.room !== importedItem.room;
+              const diffParent = existing.parentCode !== importedItem.parentCode;
+              const diffContents = existing.contents !== importedItem.contents;
+              const diffNotes = existing.notes !== importedItem.notes;
+
+              if (diffName || diffRoom || diffParent || diffContents || diffNotes) {
+                mergeQueue.push({
+                  existing: existing,
+                  imported: importedItem
+                });
+              }
+            } else {
+              // Add direct item (no conflict)
+              db.items.push(importedItem);
+            }
+          });
+
+          // Check if imported file has new rooms
+          if (Array.isArray(imported.rooms)) {
+            imported.rooms.forEach(r => {
+              if (!db.rooms.includes(r)) {
+                db.rooms.push(r);
+              }
+            });
+          }
+
+          saveDB();
+
+          // Handle conflict resolution queue
+          if (mergeQueue.length > 0) {
+            processNextConflict();
+          } else {
+            showCustomDialog({
+              title: "Importazione completata",
+              message: "Dati importati e uniti con successo. Nessun conflitto rilevato.",
+              iconType: 'success',
+              buttons: [{ text: "Ok", style: 'primary' }]
+            });
+          }
+
+        } catch (err) {
+          showCustomDialog({
+            title: "Errore file",
+            message: "Impossibile leggere il file selezionato. Assicurati che sia un JSON valido esportato da SmartMove.",
+            iconType: 'error',
+            buttons: [{ text: "Chiudi", style: 'secondary' }]
+          });
+        }
+      };
+      reader.readAsText(file);
+      event.target.value = ''; // Reset file input
+    }
+
+    function processNextConflict() {
+      if (mergeQueue.length === 0) {
+        showCustomDialog({
+          title: "Risoluzione completata",
+          message: "Tutti i conflitti sono stati risolti e il database è stato unito.",
+          iconType: 'success',
+          buttons: [{ text: "Fatto", style: 'primary' }]
+        });
+        saveDB();
+        return;
+      }
+
+      const conflict = mergeQueue.shift();
+      const { existing, imported } = conflict;
+
+      const modalHtml = `
+        <div class="grid grid-cols-2 gap-3 text-left mt-2">
+          <div class="bg-slate-950 p-3 rounded-xl border border-slate-800 space-y-1">
+            <span class="block text-[9px] font-bold text-indigo-400 uppercase">Attuale (Master)</span>
+            <span class="block text-xs font-semibold text-white truncate">${existing.type === 'furniture' ? existing.name : 'Scatolone'}</span>
+            <span class="block text-[10px] text-slate-400">${existing.room}</span>
+            <span class="block text-[9px] text-slate-500 italic truncate">${existing.contents || existing.notes || 'Vuoto'}</span>
+          </div>
+          <div class="bg-slate-950 p-3 rounded-xl border border-brand-500/20 space-y-1">
+            <span class="block text-[9px] font-bold text-emerald-400 uppercase">Importato</span>
+            <span class="block text-xs font-semibold text-white truncate">${imported.type === 'furniture' ? imported.name : 'Scatolone'}</span>
+            <span class="block text-[10px] text-slate-400">${imported.room}</span>
+            <span class="block text-[9px] text-slate-500 italic truncate">${imported.contents || imported.notes || 'Vuoto'}</span>
+          </div>
+        </div>
+      `;
+
+      showCustomDialog({
+        title: `Conflitto Codice ${existing.code}`,
+        message: `Il codice QR ${existing.code} è già presente nel database master con valori diversi. Scegli quale versione conservare:`,
+        iconType: 'warning',
+        buttons: [
+          {
+            text: "Mantieni attuale (Master)",
+            style: 'secondary',
+            action: () => {
+              processNextConflict();
+            }
+          },
+          {
+            text: "Sostituisci con Importato",
+            style: 'primary',
+            action: () => {
+              // Replace in Master database
+              const index = db.items.findIndex(i => i.code === existing.code);
+              if (index !== -1) {
+                db.items[index] = imported;
+              }
+              processNextConflict();
+            }
+          }
+        ]
+      });
+
+      // Inject details
+      document.getElementById('dialog-message').insertAdjacentHTML('afterend', modalHtml);
+    }
+
+    function handleFullImportFile(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+
+      showCustomDialog({
+        title: "Importa database completo?",
+        message: "ATTENZIONE: Questa operazione sostituirà completamente il tuo database locale con quello del file importato. Verrà eseguito un backup automatico di sicurezza.",
+        iconType: 'warning',
+        buttons: [
+          {
+            text: "Procedi e Sostituisci",
+            style: 'danger',
+            action: () => {
+              // Run actual import
+              const reader = new FileReader();
+              reader.onload = function(e) {
+                try {
+                  const imported = JSON.parse(e.target.result);
+                  if (!imported || !Array.isArray(imported.items) || !Array.isArray(imported.rooms)) {
+                    throw new Error("Struttura database non conforme");
+                  }
+
+                  // Perform auto-backup
+                  createAutomaticBackup();
+
+                  // Overwrite database
+                  db = imported;
+                  saveDB();
+                  updateUIForRole();
+
+                  showCustomDialog({
+                    title: "Database Sostituito",
+                    message: "Database importato con successo.",
+                    iconType: 'success',
+                    buttons: [{ text: "Ok", style: 'primary' }]
+                  });
+
+                } catch (err) {
+                  showCustomDialog({
+                    title: "Errore importazione",
+                    message: "File non valido o corrotto.",
+                    iconType: 'error',
+                    buttons: [{ text: "Chiudi", style: 'secondary' }]
+                  });
+                }
+              };
+              reader.readAsText(file);
+            }
+          },
+          { text: "Annulla", style: 'secondary' }
+        ]
+      });
+
+      event.target.value = '';
+    }
+
+    // --- Section: Settings View ---
+    function renderSettingsView() {
+      // Setup role selector buttons styling
+      const btnMaster = document.getElementById('btn-setting-mode-master');
+      const btnFamily = document.getElementById('btn-setting-mode-family');
+
+      if (db.mode === 'master') {
+        btnMaster.className = "flex flex-col items-center justify-center p-5 rounded-2xl border-2 border-brand-500 bg-brand-500/10 text-center transition-all";
+        btnFamily.className = "flex flex-col items-center justify-center p-5 rounded-2xl border border-slate-800 bg-slate-900/50 hover:bg-slate-800 text-center transition-all opacity-50";
+      } else {
+        btnMaster.className = "flex flex-col items-center justify-center p-5 rounded-2xl border border-slate-800 bg-slate-900/50 hover:bg-slate-800 text-center transition-all opacity-50";
+        btnFamily.className = "flex flex-col items-center justify-center p-5 rounded-2xl border-2 border-brand-500 bg-brand-500/10 text-center transition-all";
+      }
+
+      renderSettingsRoomsList();
+    }
+
+    function changeAppMode(mode) {
+      if (db.mode === mode) return;
+
+      showCustomDialog({
+        title: "Cambia modalità?",
+        message: `Stai per passare alla modalità: ${mode === 'master' ? 'Mac Master Corrado' : 'iPhone Famiglia'}. Vuoi procedere?`,
+        iconType: 'info',
+        buttons: [
+          {
+            text: "Conferma Cambio",
+            style: 'primary',
+            action: () => {
+              setAppMode(mode);
+              renderSettingsView();
+            }
+          },
+          { text: "Annulla", style: 'secondary' }
+        ]
+      });
+    }
+
+    function renderSettingsRoomsList() {
+      const container = document.getElementById('settings-rooms-list');
+      const countEl = document.getElementById('settings-room-count');
+      
+      container.innerHTML = '';
+      countEl.innerText = `${db.rooms.length} stanze`;
+
+      db.rooms.forEach(room => {
+        const item = document.createElement('div');
+        item.className = "flex items-center justify-between bg-slate-950 p-2.5 rounded-xl border border-slate-800/80";
+        item.innerHTML = `
+          <span class="text-xs text-white font-medium">${room}</span>
+          <button onclick="removeRoomFromSettings('${room}')" class="text-red-400 hover:text-red-300 p-1">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+            </svg>
+          </button>
+        `;
+        container.appendChild(item);
+      });
+    }
+
+    function addRoomFromSettings() {
+      const inputEl = document.getElementById('settings-new-room-input');
+      const name = inputEl.value.trim();
+
+      if (!name) return;
+
+      if (db.rooms.includes(name)) {
+        showCustomDialog({
+          title: "Stanza già presente",
+          message: "Questa stanza esiste già nell'elenco globale.",
+          iconType: 'warning',
+          buttons: [{ text: "Ok", style: 'secondary' }]
+        });
+        return;
+      }
+
+      db.rooms.push(name);
+      saveDB();
+      inputEl.value = '';
+      renderSettingsRoomsList();
+    }
+
+    function removeRoomFromSettings(roomName) {
+      // Check if room is used by any item
+      const isUsed = db.items.some(i => i.room === roomName);
+      if (isUsed) {
+        showCustomDialog({
+          title: "Stanza in uso",
+          message: `Impossibile eliminare la stanza '${roomName}' poiché associata ad alcuni oggetti registrati. Modifica prima quegli oggetti.`,
+          iconType: 'warning',
+          buttons: [{ text: "Chiudi", style: 'secondary' }]
+        });
+        return;
+      }
+
+      showCustomDialog({
+        title: "Elimina stanza?",
+        message: `Sei sicuro di voler eliminare la stanza '${roomName}' dall'elenco predefinito?`,
+        iconType: 'warning',
+        buttons: [
+          {
+            text: "Elimina",
+            style: 'danger',
+            action: () => {
+              db.rooms = db.rooms.filter(r => r !== roomName);
+              saveDB();
+              renderSettingsRoomsList();
+            }
+          },
+          { text: "Annulla", style: 'secondary' }
+        ]
+      });
+    }
+
+    function triggerResetDatabase() {
+      showCustomDialog({
+        title: "Cancellare l'intero Database?",
+        message: "Questa azione eliminerà DEFINITIVAMENTE tutti gli oggetti, le stanze aggiuntive e le impostazioni associate a questa app nel browser attuale. Non potrai annullare l'azione.",
+        iconType: 'error',
+        buttons: [
+          {
+            text: "Sì, cancella tutto",
+            style: 'danger',
+            action: () => {
+              localStorage.removeItem(DB_KEY);
+              db = {
+                schemaVersion: 1,
+                mode: null,
+                lastPrintedCode: 0,
+                rooms: [...DEFAULT_ROOMS],
+                items: [],
+                createdAt: new Date().toISOString(),
+                updatedAt: new Date().toISOString()
+              };
+              initDB();
+              renderSettingsView();
+              showWelcomeOverlay();
+            }
+          },
+          { text: "Annulla", style: 'secondary' }
+        ]
+      });
+    }
+
+    // --- On Window Load initialization ---
+    window.addEventListener('DOMContentLoaded', () => {
+      initDB();
+      if (db.mode !== null) {
+        navigateTo('scan');
+      }
+    });
+
+  </script>
+</body>
+</html>
