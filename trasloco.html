@@ -205,6 +205,9 @@
               </button>
             </div>
             
+            <button id="btn-switch-camera" onclick="switchQRScannerCamera()" class="absolute bottom-4 left-4 bg-slate-700 hover:bg-slate-600 text-white text-xs font-bold py-2 px-4 rounded-full transition-all hidden">
+              Cambia fotocamera
+            </button>
             <button id="btn-stop-scanner" onclick="stopQRScanner()" class="absolute bottom-4 right-4 bg-red-600 hover:bg-red-500 text-white text-xs font-bold py-2 px-4 rounded-full transition-all hidden">
               Ferma
             </button>
@@ -503,6 +506,8 @@
     // UI Navigation State
     let currentView = 'scan';
     let html5QrScanner = null;
+    let qrCameraDevices = [];
+    let qrCameraIndex = 0;
 
     // Merge conflict queue
     let mergeQueue = [];
@@ -686,25 +691,36 @@
     }
 
     // --- QR Scanner Implementation ---
-    function startQRScanner() {
+    function startQRScanner(preferredIndex = null) {
       document.getElementById('qr-placeholder').classList.add('hidden');
       document.getElementById('btn-stop-scanner').classList.remove('hidden');
 
       Html5Qrcode.getCameras().then(devices => {
         if (devices && devices.length > 0) {
-          let cameraId = devices[0].id;
-          
-          // Prefer back camera if available
-          for (let device of devices) {
-            if (device.label.toLowerCase().includes('back') || device.label.toLowerCase().includes('retro')) {
-              cameraId = device.id;
-              break;
-            }
+          qrCameraDevices = devices;
+
+          if (preferredIndex !== null) {
+            qrCameraIndex = preferredIndex;
+          } else if (qrCameraDevices.length > 1) {
+            // On iPhone the first camera is often the front one.
+            // Starting from the last camera usually gives the rear camera.
+            qrCameraIndex = qrCameraDevices.length - 1;
+          } else {
+            qrCameraIndex = 0;
+          }
+
+          const cameraId = qrCameraDevices[qrCameraIndex].id;
+
+          const switchBtn = document.getElementById('btn-switch-camera');
+          if (qrCameraDevices.length > 1) {
+            switchBtn.classList.remove('hidden');
+          } else {
+            switchBtn.classList.add('hidden');
           }
 
           html5QrScanner = new Html5Qrcode("qr-reader");
           html5QrScanner.start(
-            { facingMode: "environment" },
+            cameraId, 
             {
               fps: 10,
               qrbox: { width: 250, height: 250 }
@@ -746,9 +762,28 @@
       });
     }
 
+    function switchQRScannerCamera() {
+      if (!qrCameraDevices || qrCameraDevices.length < 2) return;
+
+      const nextIndex = (qrCameraIndex + 1) % qrCameraDevices.length;
+
+      if (html5QrScanner) {
+        html5QrScanner.stop().then(() => {
+          html5QrScanner = null;
+          startQRScanner(nextIndex);
+        }).catch(err => {
+          html5QrScanner = null;
+          startQRScanner(nextIndex);
+        });
+      } else {
+        startQRScanner(nextIndex);
+      }
+    }
+
     function stopQRScanner() {
       document.getElementById('qr-placeholder').classList.remove('hidden');
       document.getElementById('btn-stop-scanner').classList.add('hidden');
+      document.getElementById('btn-switch-camera').classList.add('hidden');
       
       if (html5QrScanner) {
         html5QrScanner.stop().then(() => {
