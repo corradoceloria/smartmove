@@ -920,34 +920,34 @@
           doc.setDrawColor(180, 180, 180);
           doc.rect(x, y, labelW, labelH);
 
-          // Draw QR Code (repositioned and optimized to 30x30mm)
+          // Draw QR Code, enlarged for real-world scanning on boxes (50x50mm)
           qr.value = code;
           const qrDataUrl = qrCanvas.toDataURL('image/png');
-          doc.addImage(qrDataUrl, 'PNG', x + 12, y + 10, 30, 30);
+          doc.addImage(qrDataUrl, 'PNG', x + 8, y + 8, 50, 50);
 
           // Draw human readable big text code
           doc.setFont('Helvetica', 'bold');
-          doc.setFontSize(32);
+          doc.setFontSize(34);
           doc.setTextColor(0, 0, 0);
-          doc.text(code, x + 55, y + 31);
+          doc.text(code, x + 63, y + 37);
 
           // Draw instructions
           doc.setFont('Helvetica', 'bold');
           doc.setFontSize(9);
-          doc.setTextColor(100, 100, 100);
-          doc.text("Scrivi destinazione:", x + 10, y + 49);
+          doc.setTextColor(80, 80, 80);
+          doc.text("Scrivi destinazione:", x + 8, y + 67);
 
-          // Draw writing box for marker (significantly enlarged to 85x83mm)
+          // Draw writing box for marker
           doc.setLineDashPattern([], 0);
           doc.setDrawColor(0, 0, 0);
           doc.setLineWidth(0.6);
-          doc.rect(x + 10, y + 53, 85, 83);
+          doc.rect(x + 8, y + 72, 89, 63);
           
           // Subtle watermark inside the writing box
           doc.setFont('Helvetica', 'italic');
           doc.setFontSize(7);
           doc.setTextColor(210, 210, 210);
-          doc.text("es: CUCINA, INGRESSO, CAMERA", x + 13, y + 132);
+          doc.text("es: 1, 2, 5 CUCINA, BAGNO", x + 11, y + 131);
         });
       }
 
